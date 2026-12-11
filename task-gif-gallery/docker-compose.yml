@@ -1,0 +1,46 @@
+services:
+  web:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      HOSTNAME: "0.0.0.0"
+      PORT: "3000"
+      DATA_ROOT: /data/gifs
+      PUBLIC_BASE_URL: http://localhost:3000
+      MIN_FILES: "12"
+      MAX_FILES: "20"
+      RETENTION_DAYS: "30"
+      MAX_FILE_BYTES: "20971520"
+      MAX_UPLOAD_BYTES: "419430400"
+    volumes:
+      - gif-data:/data/gifs
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  # One-shot retention job. Run periodically via host cron / ofelia / systemd:
+  #   docker compose --profile manual-retention run --rm retention
+  retention:
+    build: .
+    command: ["node", "scripts/retention.js"]
+    environment:
+      DATA_ROOT: /data/gifs
+      RETENTION_DAYS: "30"
+      # RETENTION_DRY_RUN: "1"
+    volumes:
+      - gif-data:/data/gifs
+    profiles: ["manual-retention"]
+    restart: "no"
+
+volumes:
+  gif-data:
